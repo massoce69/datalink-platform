@@ -98,15 +98,42 @@ jobs:
     runs-on: ubuntu-latest
     needs: docker-build
     if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    strategy:
+      matrix:
+        include:
+          - service: gateway
+            context: services/gateway
+          - service: auth
+            context: services/auth
+          - service: ingestion
+            context: services/ingestion
+          - service: graph
+            context: services/graph
+          - service: search
+            context: services/search
+          - service: analytics
+            context: services/analytics
+          - service: ml
+            context: services/ml
+          - service: alerts
+            context: services/alerts
+          - service: geo
+            context: services/geo
+          - service: export
+            context: services/export
+          - service: collaboration
+            context: services/collaboration
+          - service: notification
+            context: services/notification
+          - service: frontend
+            context: frontend
     steps:
       - uses: actions/checkout@v4
       - name: Log in to registry
         run: echo "${{ secrets.REGISTRY_PASSWORD }}" | docker login ${{ secrets.REGISTRY_URL }} -u ${{ secrets.REGISTRY_USERNAME }} --password-stdin
-      - name: Build & push gateway
+      - name: Build & push ${{ matrix.service }}
         run: |
-          docker build -t ${{ secrets.REGISTRY_URL }}/datalink/gateway:${{ github.sha }} services/gateway
-          docker push ${{ secrets.REGISTRY_URL }}/datalink/gateway:${{ github.sha }}
-      - name: Build & push auth
-        run: |
-          docker build -t ${{ secrets.REGISTRY_URL }}/datalink/auth:${{ github.sha }} services/auth
-          docker push ${{ secrets.REGISTRY_URL }}/datalink/auth:${{ github.sha }}
+          docker build -t ${{ secrets.REGISTRY_URL }}/datalink/${{ matrix.service }}:${{ github.sha }} ${{ matrix.context }}
+          docker tag ${{ secrets.REGISTRY_URL }}/datalink/${{ matrix.service }}:${{ github.sha }} ${{ secrets.REGISTRY_URL }}/datalink/${{ matrix.service }}:latest
+          docker push ${{ secrets.REGISTRY_URL }}/datalink/${{ matrix.service }}:${{ github.sha }}
+          docker push ${{ secrets.REGISTRY_URL }}/datalink/${{ matrix.service }}:latest

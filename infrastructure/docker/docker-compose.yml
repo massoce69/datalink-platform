@@ -134,17 +134,17 @@ services:
     env_file: ../../.env
     environment:
       PORT:              3000
-      AUTH_SERVICE_URL:  http://auth:3001
-      INGESTION_SERVICE_URL: http://ingestion:8000
-      GRAPH_SERVICE_URL:     http://graph:8000
-      SEARCH_SERVICE_URL:    http://search:8000
-      ANALYTICS_SERVICE_URL: http://analytics:8000
-      ML_SERVICE_URL:        http://ml:8000
-      ALERTS_SERVICE_URL:    http://alerts:8000
-      GEO_SERVICE_URL:       http://geo:8000
-      EXPORT_SERVICE_URL:    http://export:8000
-      COLLABORATION_SERVICE_URL: http://collaboration:8000
-      NOTIFICATION_SERVICE_URL:  http://notification:8000
+      SVC_AUTH:          http://auth:3001
+      SVC_INGESTION:     http://ingestion:8000
+      SVC_GRAPH:         http://graph:8000
+      SVC_SEARCH:        http://search:8000
+      SVC_ANALYTICS:     http://analytics:8000
+      SVC_ML:            http://ml:8000
+      SVC_ALERTS:        http://alerts:8000
+      SVC_GEO:           http://geo:8000
+      SVC_EXPORT:        http://export:8000
+      SVC_COLLABORATION: http://collaboration:8000
+      SVC_NOTIFICATION:  http://notification:8000
     ports:
       - "3000:3000"
     depends_on: [auth]

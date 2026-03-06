@@ -1,14 +1,11 @@
 ---
-# ═══════════════════════════════════════════════════════════════════
-# Datalink Platform — Kubernetes Manifests
-# ═══════════════════════════════════════════════════════════════════
+# Datalink Platform - Kubernetes Manifests
 apiVersion: v1
 kind: Namespace
 metadata:
   name: datalink
 
 ---
-# ── ConfigMap ──────────────────────────────────────────────────────
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -17,28 +14,27 @@ metadata:
 data:
   POSTGRES_HOST: postgres-svc
   POSTGRES_PORT: "5432"
-  POSTGRES_DB:   datalink
+  POSTGRES_DB: datalink
   POSTGRES_USER: datalink
-  NEO4J_URI:     bolt://neo4j-svc:7687
-  NEO4J_USER:    neo4j
+  NEO4J_URI: bolt://neo4j-svc:7687
+  NEO4J_USER: neo4j
   ELASTICSEARCH_URL: http://elasticsearch-svc:9200
-  ELASTIC_USER:  elastic
-  REDIS_URL:     redis://:redispass@redis-svc:6379
+  ELASTIC_USER: elastic
+  REDIS_URL: "redis://:redispass@redis-svc:6379"
   KAFKA_BOOTSTRAP_SERVERS: kafka-svc:9092
-  AUTH_SERVICE_URL:          http://auth-svc:3001
-  INGESTION_SERVICE_URL:     http://ingestion-svc:8000
-  GRAPH_SERVICE_URL:         http://graph-svc:8000
-  SEARCH_SERVICE_URL:        http://search-svc:8000
-  ANALYTICS_SERVICE_URL:     http://analytics-svc:8000
-  ML_SERVICE_URL:            http://ml-svc:8000
-  ALERTS_SERVICE_URL:        http://alerts-svc:8000
-  GEO_SERVICE_URL:           http://geo-svc:8000
-  EXPORT_SERVICE_URL:        http://export-svc:8000
-  COLLABORATION_SERVICE_URL: http://collaboration-svc:8000
-  NOTIFICATION_SERVICE_URL:  http://notification-svc:8000
+  SVC_AUTH: http://auth-svc:3001
+  SVC_INGESTION: http://ingestion-svc:8000
+  SVC_GRAPH: http://graph-svc:8000
+  SVC_SEARCH: http://search-svc:8000
+  SVC_ANALYTICS: http://analytics-svc:8000
+  SVC_ML: http://ml-svc:8000
+  SVC_ALERTS: http://alerts-svc:8000
+  SVC_GEO: http://geo-svc:8000
+  SVC_EXPORT: http://export-svc:8000
+  SVC_COLLABORATION: http://collaboration-svc:8000
+  SVC_NOTIFICATION: http://notification-svc:8000
 
 ---
-# ── Secret (base64-encode your real values) ────────────────────────
 apiVersion: v1
 kind: Secret
 metadata:
@@ -46,15 +42,14 @@ metadata:
   namespace: datalink
 type: Opaque
 stringData:
-  JWT_SECRET:          "REPLACE_ME"
-  POSTGRES_PASSWORD:   "REPLACE_ME"
-  MONGO_PASSWORD:      "REPLACE_ME"
-  NEO4J_PASSWORD:      "REPLACE_ME"
-  ELASTIC_PASSWORD:    "REPLACE_ME"
-  REDIS_PASSWORD:      "redispass"
+  JWT_SECRET: "REPLACE_ME"
+  POSTGRES_PASSWORD: "REPLACE_ME"
+  MONGO_PASSWORD: "REPLACE_ME"
+  NEO4J_PASSWORD: "REPLACE_ME"
+  ELASTIC_PASSWORD: "REPLACE_ME"
+  REDIS_PASSWORD: "redispass"
 
 ---
-# ═══════════════ Gateway ═══════════════════════════════════════════
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -63,24 +58,36 @@ metadata:
 spec:
   replicas: 2
   selector:
-    matchLabels: {app: gateway}
+    matchLabels:
+      app: gateway
   template:
     metadata:
-      labels: {app: gateway}
+      labels:
+        app: gateway
     spec:
       containers:
         - name: gateway
           image: datalink/gateway:latest
-          ports: [{containerPort: 3000}]
+          ports:
+            - containerPort: 3000
           envFrom:
-            - configMapRef: {name: datalink-config}
-            - secretRef:    {name: datalink-secrets}
+            - configMapRef:
+                name: datalink-config
+            - secretRef:
+                name: datalink-secrets
           readinessProbe:
-            httpGet: {path: /api/health/live, port: 3000}
-            initialDelaySeconds: 10; periodSeconds: 10
+            httpGet:
+              path: /api/health/live
+              port: 3000
+            initialDelaySeconds: 10
+            periodSeconds: 10
           resources:
-            requests: {cpu: 100m, memory: 128Mi}
-            limits:   {cpu: 500m, memory: 512Mi}
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
 ---
 apiVersion: v1
 kind: Service
@@ -88,10 +95,13 @@ metadata:
   name: gateway-svc
   namespace: datalink
 spec:
-  selector: {app: gateway}
-  ports: [{port: 3000, targetPort: 3000}]
+  selector:
+    app: gateway
+  ports:
+    - port: 3000
+      targetPort: 3000
+
 ---
-# ═══════════════ Auth ══════════════════════════════════════════════
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -100,21 +110,36 @@ metadata:
 spec:
   replicas: 2
   selector:
-    matchLabels: {app: auth}
+    matchLabels:
+      app: auth
   template:
     metadata:
-      labels: {app: auth}
+      labels:
+        app: auth
     spec:
       containers:
         - name: auth
           image: datalink/auth:latest
-          ports: [{containerPort: 3001}]
+          ports:
+            - containerPort: 3001
           envFrom:
-            - configMapRef: {name: datalink-config}
-            - secretRef:    {name: datalink-secrets}
+            - configMapRef:
+                name: datalink-config
+            - secretRef:
+                name: datalink-secrets
+          readinessProbe:
+            httpGet:
+              path: /api/v1/auth/health
+              port: 3001
+            initialDelaySeconds: 10
+            periodSeconds: 10
           resources:
-            requests: {cpu: 100m, memory: 128Mi}
-            limits:   {cpu: 500m, memory: 512Mi}
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
 ---
 apiVersion: v1
 kind: Service
@@ -122,54 +147,531 @@ metadata:
   name: auth-svc
   namespace: datalink
 spec:
-  selector: {app: auth}
-  ports: [{port: 3001, targetPort: 3001}]
+  selector:
+    app: auth
+  ports:
+    - port: 3001
+      targetPort: 3001
+
 ---
-# ═══════════════ Python microservices (template) ═══════════════════
-# ingestion / graph / search / analytics / ml / alerts / geo / export / collaboration / notification
-{% for svc in ["ingestion","graph","search","analytics","ml","alerts","geo","export","collaboration","notification"] %}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: {{ svc }}
+  name: ingestion
   namespace: datalink
 spec:
   replicas: 1
   selector:
-    matchLabels: {app: "{{ svc }}"}
+    matchLabels:
+      app: ingestion
   template:
     metadata:
-      labels: {app: "{{ svc }}"}
+      labels:
+        app: ingestion
     spec:
       containers:
-        - name: "{{ svc }}"
-          image: "datalink/{{ svc }}:latest"
-          ports: [{containerPort: 8000}]
+        - name: ingestion
+          image: datalink/ingestion:latest
+          ports:
+            - containerPort: 8000
           envFrom:
-            - configMapRef: {name: datalink-config}
-            - secretRef:    {name: datalink-secrets}
+            - configMapRef:
+                name: datalink-config
+            - secretRef:
+                name: datalink-secrets
           resources:
-            requests: {cpu: 100m, memory: 256Mi}
-            limits:   {cpu: 1000m, memory: 1Gi}
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: 1000m
+              memory: 1Gi
 ---
 apiVersion: v1
 kind: Service
 metadata:
-  name: "{{ svc }}-svc"
+  name: ingestion-svc
   namespace: datalink
 spec:
-  selector: {app: "{{ svc }}"}
-  ports: [{port: 8000, targetPort: 8000}]
+  selector:
+    app: ingestion
+  ports:
+    - port: 8000
+      targetPort: 8000
+
 ---
-{% endfor %}
-# ═══════════════ Ingress ═══════════════════════════════════════════
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: graph
+  namespace: datalink
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: graph
+  template:
+    metadata:
+      labels:
+        app: graph
+    spec:
+      containers:
+        - name: graph
+          image: datalink/graph:latest
+          ports:
+            - containerPort: 8000
+          envFrom:
+            - configMapRef:
+                name: datalink-config
+            - secretRef:
+                name: datalink-secrets
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: 1000m
+              memory: 1Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: graph-svc
+  namespace: datalink
+spec:
+  selector:
+    app: graph
+  ports:
+    - port: 8000
+      targetPort: 8000
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: search
+  namespace: datalink
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: search
+  template:
+    metadata:
+      labels:
+        app: search
+    spec:
+      containers:
+        - name: search
+          image: datalink/search:latest
+          ports:
+            - containerPort: 8000
+          envFrom:
+            - configMapRef:
+                name: datalink-config
+            - secretRef:
+                name: datalink-secrets
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: 1000m
+              memory: 1Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: search-svc
+  namespace: datalink
+spec:
+  selector:
+    app: search
+  ports:
+    - port: 8000
+      targetPort: 8000
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: analytics
+  namespace: datalink
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: analytics
+  template:
+    metadata:
+      labels:
+        app: analytics
+    spec:
+      containers:
+        - name: analytics
+          image: datalink/analytics:latest
+          ports:
+            - containerPort: 8000
+          envFrom:
+            - configMapRef:
+                name: datalink-config
+            - secretRef:
+                name: datalink-secrets
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: 1000m
+              memory: 1Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: analytics-svc
+  namespace: datalink
+spec:
+  selector:
+    app: analytics
+  ports:
+    - port: 8000
+      targetPort: 8000
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ml
+  namespace: datalink
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: ml
+  template:
+    metadata:
+      labels:
+        app: ml
+    spec:
+      containers:
+        - name: ml
+          image: datalink/ml:latest
+          ports:
+            - containerPort: 8000
+          envFrom:
+            - configMapRef:
+                name: datalink-config
+            - secretRef:
+                name: datalink-secrets
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: 1000m
+              memory: 1Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: ml-svc
+  namespace: datalink
+spec:
+  selector:
+    app: ml
+  ports:
+    - port: 8000
+      targetPort: 8000
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: alerts
+  namespace: datalink
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: alerts
+  template:
+    metadata:
+      labels:
+        app: alerts
+    spec:
+      containers:
+        - name: alerts
+          image: datalink/alerts:latest
+          ports:
+            - containerPort: 8000
+          envFrom:
+            - configMapRef:
+                name: datalink-config
+            - secretRef:
+                name: datalink-secrets
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: 1000m
+              memory: 1Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: alerts-svc
+  namespace: datalink
+spec:
+  selector:
+    app: alerts
+  ports:
+    - port: 8000
+      targetPort: 8000
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: geo
+  namespace: datalink
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: geo
+  template:
+    metadata:
+      labels:
+        app: geo
+    spec:
+      containers:
+        - name: geo
+          image: datalink/geo:latest
+          ports:
+            - containerPort: 8000
+          envFrom:
+            - configMapRef:
+                name: datalink-config
+            - secretRef:
+                name: datalink-secrets
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: 1000m
+              memory: 1Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: geo-svc
+  namespace: datalink
+spec:
+  selector:
+    app: geo
+  ports:
+    - port: 8000
+      targetPort: 8000
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: export
+  namespace: datalink
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: export
+  template:
+    metadata:
+      labels:
+        app: export
+    spec:
+      containers:
+        - name: export
+          image: datalink/export:latest
+          ports:
+            - containerPort: 8000
+          envFrom:
+            - configMapRef:
+                name: datalink-config
+            - secretRef:
+                name: datalink-secrets
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: 1000m
+              memory: 1Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: export-svc
+  namespace: datalink
+spec:
+  selector:
+    app: export
+  ports:
+    - port: 8000
+      targetPort: 8000
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: collaboration
+  namespace: datalink
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: collaboration
+  template:
+    metadata:
+      labels:
+        app: collaboration
+    spec:
+      containers:
+        - name: collaboration
+          image: datalink/collaboration:latest
+          ports:
+            - containerPort: 8000
+          envFrom:
+            - configMapRef:
+                name: datalink-config
+            - secretRef:
+                name: datalink-secrets
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: 1000m
+              memory: 1Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: collaboration-svc
+  namespace: datalink
+spec:
+  selector:
+    app: collaboration
+  ports:
+    - port: 8000
+      targetPort: 8000
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: notification
+  namespace: datalink
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: notification
+  template:
+    metadata:
+      labels:
+        app: notification
+    spec:
+      containers:
+        - name: notification
+          image: datalink/notification:latest
+          ports:
+            - containerPort: 8000
+          envFrom:
+            - configMapRef:
+                name: datalink-config
+            - secretRef:
+                name: datalink-secrets
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: 1000m
+              memory: 1Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: notification-svc
+  namespace: datalink
+spec:
+  selector:
+    app: notification
+  ports:
+    - port: 8000
+      targetPort: 8000
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: frontend
+  namespace: datalink
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: frontend
+  template:
+    metadata:
+      labels:
+        app: frontend
+    spec:
+      containers:
+        - name: frontend
+          image: datalink/frontend:latest
+          ports:
+            - containerPort: 80
+          envFrom:
+            - configMapRef:
+                name: datalink-config
+            - secretRef:
+                name: datalink-secrets
+          readinessProbe:
+            httpGet:
+              path: /
+              port: 80
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 200m
+              memory: 256Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: frontend-svc
+  namespace: datalink
+spec:
+  selector:
+    app: frontend
+  ports:
+    - port: 80
+      targetPort: 80
+
+---
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
   name: datalink-ingress
   namespace: datalink
   annotations:
-    nginx.ingress.kubernetes.io/rewrite-target: /
     nginx.ingress.kubernetes.io/proxy-body-size: "50m"
 spec:
   ingressClassName: nginx
@@ -182,15 +684,17 @@ spec:
             backend:
               service:
                 name: gateway-svc
-                port: {number: 3000}
+                port:
+                  number: 3000
           - path: /
             pathType: Prefix
             backend:
               service:
                 name: frontend-svc
-                port: {number: 80}
+                port:
+                  number: 80
+
 ---
-# ═══════════════ HPA – gateway ═════════════════════════════════════
 apiVersion: autoscaling/v2
 kind: HorizontalPodAutoscaler
 metadata:

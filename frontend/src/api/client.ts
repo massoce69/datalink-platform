@@ -215,20 +215,20 @@ export const exportApi = {
 
 // Notification
 export const notifApi = {
-  send:             (data: any)               => api.post('/notif/send', data),
-  sendBulk:         (notifications: any[])    => api.post('/notif/send/bulk', { notifications }),
+  send:             (data: any)               => api.post('/notify/send', data),
+  sendBulk:         (notifications: any[])    => api.post('/notify/send/bulk', { notifications }),
   listNotifications:(userId: string, params?: { status?: string; limit?: number }) =>
-    api.get('/notif/notifications', { params: { user_id: userId, ...params } }),
-  markRead:         (id: string)              => api.patch(`/notif/notifications/${id}/read`),
-  listTemplates:    ()                        => api.get('/notif/templates'),
-  createTemplate:   (data: any)               => api.post('/notif/templates', data),
-  previewTemplate:  (id: string, vars: any)   => api.post(`/notif/templates/${id}/preview`, vars),
-  listChannels:     ()                        => api.get('/notif/channels'),
-  createChannel:    (data: any)               => api.post('/notif/channels', data),
-  getPreferences:   (userId: string)          => api.get(`/notif/preferences/${userId}`),
-  updatePreferences:(userId: string, data: any) => api.put(`/notif/preferences/${userId}`, data),
+    api.get('/notify/notifications', { params: { user_id: userId, ...params } }),
+  markRead:         (id: string)              => api.patch(`/notify/notifications/${id}/read`),
+  listTemplates:    ()                        => api.get('/notify/templates'),
+  createTemplate:   (data: any)               => api.post('/notify/templates', data),
+  previewTemplate:  (id: string, vars: any)   => api.post(`/notify/templates/${id}/preview`, vars),
+  listChannels:     ()                        => api.get('/notify/channels'),
+  createChannel:    (data: any)               => api.post('/notify/channels', data),
+  getPreferences:   (userId: string)          => api.get(`/notify/preferences/${userId}`),
+  updatePreferences:(userId: string, data: any) => api.put(`/notify/preferences/${userId}`, data),
   subscribe:        (userId: string, topic: string) =>
-    api.post('/notif/subscriptions', { user_id: userId, topic }),
+    api.post('/notify/subscriptions', { user_id: userId, topic }),
   unsubscribe:      (userId: string, topic: string) =>
-    api.delete(`/notif/subscriptions/${userId}/${topic}`),
+    api.delete(`/notify/subscriptions/${userId}/${topic}`),
 };

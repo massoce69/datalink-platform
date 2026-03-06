@@ -9,14 +9,6 @@ import { JwtAuthGuard } from '../auth-guard/jwt-auth.guard';
 export class ProxyController {
   private readonly logger = new Logger(ProxyController.name);
 
-  // Public paths that bypass JWT guard
-  private readonly publicPrefixes = [
-    '/api/v1/auth/login',
-    '/api/v1/auth/register',
-    '/api/v1/auth/health',
-    '/api/v1/health',
-  ];
-
   constructor(private readonly proxy: ProxyService) {}
 
   @Get('metrics')
