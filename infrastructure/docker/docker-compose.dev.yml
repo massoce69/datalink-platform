@@ -1,0 +1,66 @@
+version: "3.9"
+# Development override — mounts source code for hot-reload
+# Usage: docker compose -f docker-compose.yml -f docker-compose.dev.yml up
+
+services:
+  gateway:
+    volumes:
+      - ../../services/gateway/src:/app/src
+    environment:
+      NODE_ENV: development
+
+  auth:
+    volumes:
+      - ../../services/auth/src:/app/src
+    environment:
+      NODE_ENV: development
+
+  ingestion:
+    volumes:
+      - ../../services/ingestion/app:/app/app
+    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload"]
+
+  graph:
+    volumes:
+      - ../../services/graph/app:/app/app
+    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload"]
+
+  search:
+    volumes:
+      - ../../services/search/app:/app/app
+    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload"]
+
+  analytics:
+    volumes:
+      - ../../services/analytics/app:/app/app
+    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload"]
+
+  ml:
+    volumes:
+      - ../../services/ml/app:/app/app
+    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload"]
+
+  alerts:
+    volumes:
+      - ../../services/alerts/app:/app/app
+    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload"]
+
+  geo:
+    volumes:
+      - ../../services/geo/app:/app/app
+    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload"]
+
+  export:
+    volumes:
+      - ../../services/export/app:/app/app
+    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload"]
+
+  collaboration:
+    volumes:
+      - ../../services/collaboration/app:/app/app
+    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload"]
+
+  notification:
+    volumes:
+      - ../../services/notification/app:/app/app
+    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload"]

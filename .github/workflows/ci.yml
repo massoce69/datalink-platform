@@ -1,0 +1,112 @@
+name: CI/CD — Datalink Platform
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main]
+
+jobs:
+  # ── Lint & test Node.js services ─────────────────────────────────────────
+  lint-node:
+    name: Lint & Test Node services
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        service: [gateway, auth]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: services/${{ matrix.service }}/package-lock.json
+      - name: Install
+        run: npm ci
+        working-directory: services/${{ matrix.service }}
+      - name: Lint
+        run: npm run lint --if-present
+        working-directory: services/${{ matrix.service }}
+      - name: Build
+        run: npm run build
+        working-directory: services/${{ matrix.service }}
+      - name: Test
+        run: npm test --if-present
+        working-directory: services/${{ matrix.service }}
+
+  # ── Lint & test Python services ──────────────────────────────────────────
+  lint-python:
+    name: Lint & Test Python services
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        service: [ingestion, graph, search, analytics, ml, alerts, geo, export, collaboration, notification]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: services/${{ matrix.service }}/requirements.txt
+      - name: Install dependencies
+        run: pip install -r requirements.txt pytest httpx
+        working-directory: services/${{ matrix.service }}
+      - name: Syntax check
+        run: python -m py_compile app/main.py
+        working-directory: services/${{ matrix.service }}
+
+  # ── Frontend ─────────────────────────────────────────────────────────────
+  frontend:
+    name: Frontend build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install
+        run: npm ci
+        working-directory: frontend
+      - name: Type-check
+        run: npx tsc --noEmit
+        working-directory: frontend
+      - name: Build
+        run: npm run build
+        working-directory: frontend
+        env:
+          REACT_APP_API_URL: http://localhost:3000
+
+  # ── Docker smoke-build ───────────────────────────────────────────────────
+  docker-build:
+    name: Docker smoke build
+    runs-on: ubuntu-latest
+    needs: [lint-node, lint-python, frontend]
+    strategy:
+      matrix:
+        service: [gateway, auth, ingestion, graph, search, analytics, ml, alerts, geo, export, collaboration, notification]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build image
+        run: docker build -t datalink-${{ matrix.service }}:ci .
+        working-directory: services/${{ matrix.service }}
+
+  # ── Push to registry (main branch only) ──────────────────────────────────
+  push:
+    name: Push images
+    runs-on: ubuntu-latest
+    needs: docker-build
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    steps:
+      - uses: actions/checkout@v4
+      - name: Log in to registry
+        run: echo "${{ secrets.REGISTRY_PASSWORD }}" | docker login ${{ secrets.REGISTRY_URL }} -u ${{ secrets.REGISTRY_USERNAME }} --password-stdin
+      - name: Build & push gateway
+        run: |
+          docker build -t ${{ secrets.REGISTRY_URL }}/datalink/gateway:${{ github.sha }} services/gateway
+          docker push ${{ secrets.REGISTRY_URL }}/datalink/gateway:${{ github.sha }}
+      - name: Build & push auth
+        run: |
+          docker build -t ${{ secrets.REGISTRY_URL }}/datalink/auth:${{ github.sha }} services/auth
+          docker push ${{ secrets.REGISTRY_URL }}/datalink/auth:${{ github.sha }}

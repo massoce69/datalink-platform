@@ -1,0 +1,270 @@
+version: "3.9"
+
+networks:
+  datalink-net:
+    driver: bridge
+
+volumes:
+  postgres_data:
+  mongo_data:
+  neo4j_data:
+  esdata:
+  redis_data:
+  grafana_data:
+  zookeeper_data:
+  kafka_data:
+
+# ─── Core databases ──────────────────────────────────────────────────────────
+services:
+  postgres:
+    image: postgres:15-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB:       ${POSTGRES_DB:-datalink}
+      POSTGRES_USER:     ${POSTGRES_USER:-datalink}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks: [datalink-net]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER:-datalink}"]
+      interval: 10s; timeout: 5s; retries: 5
+
+  mongo:
+    image: mongo:7
+    restart: unless-stopped
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_USER:-datalink}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_PASSWORD}
+    volumes:
+      - mongo_data:/data/db
+    networks: [datalink-net]
+    healthcheck:
+      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      interval: 10s; timeout: 5s; retries: 5
+
+  neo4j:
+    image: neo4j:5
+    restart: unless-stopped
+    environment:
+      NEO4J_AUTH: ${NEO4J_USER:-neo4j}/${NEO4J_PASSWORD}
+      NEO4J_PLUGINS: '["graph-data-science"]'
+    volumes:
+      - neo4j_data:/data
+    networks: [datalink-net]
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:7474 || exit 1"]
+      interval: 20s; timeout: 10s; retries: 5
+
+  elasticsearch:
+    image: elasticsearch:8.12.2
+    restart: unless-stopped
+    environment:
+      - discovery.type=single-node
+      - ELASTIC_PASSWORD=${ELASTIC_PASSWORD}
+      - xpack.security.enabled=true
+      - ES_JAVA_OPTS=-Xms512m -Xmx512m
+    volumes:
+      - esdata:/usr/share/elasticsearch/data
+    networks: [datalink-net]
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fs http://localhost:9200/_cluster/health || exit 1"]
+      interval: 20s; timeout: 10s; retries: 5
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: redis-server --requirepass ${REDIS_PASSWORD:-redispass}
+    volumes:
+      - redis_data:/data
+    networks: [datalink-net]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s; timeout: 5s; retries: 5
+
+  zookeeper:
+    image: confluentinc/cp-zookeeper:7.6.0
+    restart: unless-stopped
+    environment:
+      ZOOKEEPER_CLIENT_PORT: 2181
+      ZOOKEEPER_TICK_TIME:   2000
+    volumes:
+      - zookeeper_data:/var/lib/zookeeper/data
+    networks: [datalink-net]
+
+  kafka:
+    image: confluentinc/cp-kafka:7.6.0
+    restart: unless-stopped
+    depends_on: [zookeeper]
+    environment:
+      KAFKA_BROKER_ID: 1
+      KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
+    volumes:
+      - kafka_data:/var/lib/kafka/data
+    networks: [datalink-net]
+
+# ─── Monitoring ───────────────────────────────────────────────────────────────
+  prometheus:
+    image: prom/prometheus:v2.51.2
+    restart: unless-stopped
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    networks: [datalink-net]
+    ports:
+      - "9090:9090"
+
+  grafana:
+    image: grafana/grafana:10.4.2
+    restart: unless-stopped
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin}
+    volumes:
+      - grafana_data:/var/lib/grafana
+    networks: [datalink-net]
+    ports:
+      - "3030:3000"
+
+# ─── Application services ─────────────────────────────────────────────────────
+  gateway:
+    build: ../../services/gateway
+    restart: unless-stopped
+    env_file: ../../.env
+    environment:
+      PORT:              3000
+      AUTH_SERVICE_URL:  http://auth:3001
+      INGESTION_SERVICE_URL: http://ingestion:8000
+      GRAPH_SERVICE_URL:     http://graph:8000
+      SEARCH_SERVICE_URL:    http://search:8000
+      ANALYTICS_SERVICE_URL: http://analytics:8000
+      ML_SERVICE_URL:        http://ml:8000
+      ALERTS_SERVICE_URL:    http://alerts:8000
+      GEO_SERVICE_URL:       http://geo:8000
+      EXPORT_SERVICE_URL:    http://export:8000
+      COLLABORATION_SERVICE_URL: http://collaboration:8000
+      NOTIFICATION_SERVICE_URL:  http://notification:8000
+    ports:
+      - "3000:3000"
+    depends_on: [auth]
+    networks: [datalink-net]
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:3000/api/health/live || exit 1"]
+      interval: 15s; timeout: 5s; retries: 5
+
+  auth:
+    build: ../../services/auth
+    restart: unless-stopped
+    env_file: ../../.env
+    environment:
+      PORT:             3001
+      DATABASE_HOST:    postgres
+      DATABASE_PORT:    5432
+      DATABASE_NAME:    ${POSTGRES_DB:-datalink}
+      DATABASE_USER:    ${POSTGRES_USER:-datalink}
+      DATABASE_PASS:    ${POSTGRES_PASSWORD}
+      JWT_SECRET:       ${JWT_SECRET}
+      JWT_EXPIRES_IN:   ${JWT_EXPIRES_IN:-3600s}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks: [datalink-net]
+
+  ingestion:
+    build: ../../services/ingestion
+    restart: unless-stopped
+    env_file: ../../.env
+    environment:
+      MONGO_URI:             mongodb://${MONGO_USER:-datalink}:${MONGO_PASSWORD}@mongo:27017
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+    ports:
+      - "8001:8000"
+    depends_on: [mongo, kafka]
+    networks: [datalink-net]
+
+  graph:
+    build: ../../services/graph
+    restart: unless-stopped
+    env_file: ../../.env
+    environment:
+      NEO4J_URI:      bolt://neo4j:7687
+      NEO4J_USER:     ${NEO4J_USER:-neo4j}
+      NEO4J_PASSWORD: ${NEO4J_PASSWORD}
+    ports:
+      - "8002:8000"
+    depends_on:
+      neo4j:
+        condition: service_healthy
+    networks: [datalink-net]
+
+  search:
+    build: ../../services/search
+    restart: unless-stopped
+    env_file: ../../.env
+    environment:
+      ELASTICSEARCH_URL:  http://elasticsearch:9200
+      ELASTIC_USER:       elastic
+      ELASTIC_PASSWORD:   ${ELASTIC_PASSWORD}
+    ports:
+      - "8003:8000"
+    depends_on:
+      elasticsearch:
+        condition: service_healthy
+    networks: [datalink-net]
+
+  analytics:
+    build: ../../services/analytics
+    restart: unless-stopped
+    env_file: ../../.env
+    ports:
+      - "8004:8000"
+    networks: [datalink-net]
+
+  ml:
+    build: ../../services/ml
+    restart: unless-stopped
+    env_file: ../../.env
+    ports:
+      - "8005:8000"
+    networks: [datalink-net]
+
+  alerts:
+    build: ../../services/alerts
+    restart: unless-stopped
+    env_file: ../../.env
+    ports:
+      - "8006:8000"
+    networks: [datalink-net]
+
+  geo:
+    build: ../../services/geo
+    restart: unless-stopped
+    env_file: ../../.env
+    ports:
+      - "8007:8000"
+    networks: [datalink-net]
+
+  export:
+    build: ../../services/export
+    restart: unless-stopped
+    env_file: ../../.env
+    ports:
+      - "8008:8000"
+    networks: [datalink-net]
+
+  collaboration:
+    build: ../../services/collaboration
+    restart: unless-stopped
+    env_file: ../../.env
+    ports:
+      - "8009:8000"
+    networks: [datalink-net]
+
+  notification:
+    build: ../../services/notification
+    restart: unless-stopped
+    env_file: ../../.env
+    ports:
+      - "8010:8000"
+    networks: [datalink-net]

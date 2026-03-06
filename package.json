@@ -1,0 +1,23 @@
+{
+  "name": "datalink-platform",
+  "version": "1.0.0",
+  "description": "Enterprise SaaS Data Intelligence & Analytics Platform",
+  "private": true,
+  "workspaces": [
+    "services/gateway",
+    "services/auth",
+    "services/collaboration",
+    "frontend"
+  ],
+  "scripts": {
+    "dev": "docker-compose -f infrastructure/docker/docker-compose.dev.yml up",
+    "dev:frontend": "cd frontend && npm start",
+    "build": "docker-compose -f infrastructure/docker/docker-compose.yml build",
+    "test": "npm run test --workspaces",
+    "lint": "npm run lint --workspaces"
+  },
+  "engines": {
+    "node": ">=20",
+    "python": ">=3.11"
+  }
+}
