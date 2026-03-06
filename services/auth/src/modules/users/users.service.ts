@@ -1,4 +1,6 @@
-import { Injectable, NotFoundException, ConflictException } from '@nestjs/common';
+﻿import {
+  Injectable, NotFoundException, ConflictException,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import * as bcrypt from 'bcrypt';
@@ -10,6 +12,8 @@ export interface CreateUserDto {
   password: string;
   role?: UserRole;
 }
+
+const SAFE_FIELDS: (keyof User)[] = ['id', 'email', 'username', 'role', 'isActive', 'mfaEnabled', 'createdAt', 'lastLoginAt', 'lastLoginIp'];
 
 @Injectable()
 export class UsersService {
@@ -57,8 +61,42 @@ export class UsersService {
     await this.repo.update(id, { mfaEnabled: false, mfaSecret: null as any });
   }
 
-  async findAll(): Promise<User[]> {
-    return this.repo.find({ select: ['id', 'email', 'username', 'role', 'isActive', 'createdAt', 'lastLoginAt'] as any });
+  async updateProfile(id: string, dto: Partial<{ email: string; username: string; firstName: string; lastName: string }>): Promise<User> {
+    const user = await this.findById(id);
+    if (dto.email && dto.email !== user.email) {
+      const taken = await this.repo.findOne({ where: { email: dto.email } });
+      if (taken) throw new ConflictException('Email already in use');
+    }
+    if (dto.username && dto.username !== user.username) {
+      const taken = await this.repo.findOne({ where: { username: dto.username } });
+      if (taken) throw new ConflictException('Username already in use');
+    }
+    await this.repo.update(id, dto as any);
+    return this.findById(id);
+  }
+
+  async updatePassword(id: string, newPassword: string): Promise<void> {
+    const passwordHash = await bcrypt.hash(newPassword, 12);
+    await this.repo.update(id, { passwordHash });
+  }
+
+  async findAll(opts: { limit: number; offset: number; role?: string }): Promise<{ users: Partial<User>[]; total: number }> {
+    const qb = this.repo.createQueryBuilder('u')
+      .select(SAFE_FIELDS.map(f => `u.${f}`));
+    if (opts.role) qb.where('u.role = :role', { role: opts.role });
+    const total = await qb.getCount();
+    const users = await qb.skip(opts.offset).take(opts.limit).getMany();
+    return { users, total };
+  }
+
+  async adminUpdate(id: string, dto: { role?: UserRole; isActive?: boolean }): Promise<User> {
+    await this.repo.update(id, dto as any);
+    return this.findById(id);
+  }
+
+  async delete(id: string): Promise<void> {
+    const user = await this.findById(id);
+    await this.repo.remove(user);
   }
 
   async verifyPassword(user: User, password: string): Promise<boolean> {
