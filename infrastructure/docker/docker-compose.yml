@@ -268,3 +268,17 @@ services:
     ports:
       - "8010:8000"
     networks: [datalink-net]
+
+  frontend:
+    build:
+      context: ../../frontend
+      args:
+        REACT_APP_API_URL: ${REACT_APP_API_URL:-http://localhost:3000}
+    restart: unless-stopped
+    ports:
+      - "80:80"
+    depends_on: [gateway]
+    networks: [datalink-net]
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost/ || exit 1"]
+      interval: 20s; timeout: 5s; retries: 3

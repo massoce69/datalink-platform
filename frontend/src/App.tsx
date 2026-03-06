@@ -10,6 +10,10 @@ import TimelineView from './components/timeline/TimelineView';
 import SearchPanel from './components/search/SearchPanel';
 import AlertsPanel from './components/alerts/AlertsPanel';
 import CollaborationView from './components/collaboration/CollaborationView';
+import AnalyticsPanel from './components/analytics/AnalyticsPanel';
+import MLPanel from './components/ml/MLPanel';
+import IngestionPanel from './components/ingestion/IngestionPanel';
+import ExportPanel from './components/export/ExportPanel';
 import ErrorBoundary from './components/layout/ErrorBoundary';
 
 function PrivateRoute({ children }: { children: React.ReactNode }) {
@@ -36,6 +40,10 @@ export default function App() {
                     <Route path="/search"      element={<SearchPanel />} />
                     <Route path="/alerts"      element={<AlertsPanel />} />
                     <Route path="/collaborate" element={<CollaborationView />} />
+                    <Route path="/analytics"   element={<AnalyticsPanel />} />
+                    <Route path="/ml"          element={<MLPanel />} />
+                    <Route path="/ingestion"   element={<IngestionPanel />} />
+                    <Route path="/export"      element={<ExportPanel />} />
                     <Route path="*"            element={<Navigate to="/" replace />} />
                   </Routes>
                 </Layout>

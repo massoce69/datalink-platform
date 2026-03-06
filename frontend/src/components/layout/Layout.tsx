@@ -3,13 +3,17 @@ import { NavLink, useNavigate } from 'react-router-dom';
 import { useAuthStore } from '../../store/auth.store';
 
 const NAV = [
-  { to: '/',           icon: '📊', label: 'Dashboard',     roles: ['admin','analyst','investigator','viewer','auditor'] },
-  { to: '/graph',      icon: '🕸️', label: 'Graphe',        roles: ['admin','analyst','investigator'] },
-  { to: '/map',        icon: '🗺️', label: 'Carte SIG',      roles: ['admin','analyst','investigator','operator'] },
-  { to: '/timeline',   icon: '📅', label: 'Timeline',       roles: ['admin','analyst','investigator'] },
-  { to: '/search',     icon: '🔍', label: 'Recherche',      roles: ['admin','analyst','investigator','viewer','auditor'] },
-  { to: '/alerts',     icon: '🚨', label: 'Alertes',        roles: ['admin','analyst','investigator'] },
-  { to: '/collaborate',icon: '🤝', label: 'Collaboration',  roles: ['admin','analyst','investigator','auditor'] },
+  { to: '/',           icon: '📊', label: 'Dashboard',     section: 'PRINCIPAL',    roles: ['admin','analyst','investigator','viewer','auditor'] },
+  { to: '/search',     icon: '🔍', label: 'Recherche',      section: 'PRINCIPAL',    roles: ['admin','analyst','investigator','viewer','auditor'] },
+  { to: '/alerts',     icon: '🚨', label: 'Alertes',        section: 'PRINCIPAL',    roles: ['admin','analyst','investigator'] },
+  { to: '/graph',      icon: '🕸️', label: 'Graphe',         section: 'ANALYSE',      roles: ['admin','analyst','investigator'] },
+  { to: '/map',        icon: '🗺️', label: 'Carte SIG',      section: 'ANALYSE',      roles: ['admin','analyst','investigator','operator'] },
+  { to: '/timeline',   icon: '📅', label: 'Timeline',       section: 'ANALYSE',      roles: ['admin','analyst','investigator'] },
+  { to: '/analytics',  icon: '📈', label: 'Analytique',     section: 'ANALYSE',      roles: ['admin','analyst'] },
+  { to: '/ml',         icon: '🤖', label: 'Machine Learning',section: 'ANALYSE',      roles: ['admin','analyst'] },
+  { to: '/ingestion',  icon: '⬇️', label: 'Ingestion',      section: 'DONNEES',      roles: ['admin','analyst'] },
+  { to: '/export',     icon: '⬆️', label: 'Export',         section: 'DONNEES',      roles: ['admin','analyst','investigator','viewer'] },
+  { to: '/collaborate',icon: '🤝', label: 'Collaboration',  section: 'DONNEES',      roles: ['admin','analyst','investigator','auditor'] },
 ];
 
 interface LayoutProps { children: React.ReactNode; }
@@ -54,20 +58,28 @@ export default function Layout({ children }: LayoutProps) {
       <div className="app-body">
         {/* ── Sidebar ── */}
         <aside className="sidebar">
-          <div className="sidebar-section">Navigation</div>
-          <nav>
-            {visibleNav.map((n) => (
-              <NavLink
-                key={n.to}
-                to={n.to}
-                end={n.to === '/'}
-                className={({ isActive }) => `nav-item${isActive ? ' active' : ''}`}
-              >
-                <span className="nav-icon">{n.icon}</span>
-                {n.label}
-              </NavLink>
-            ))}
-          </nav>
+          {(['PRINCIPAL', 'ANALYSE', 'DONNEES'] as const).map((section) => {
+            const sectionItems = visibleNav.filter((n) => n.section === section);
+            if (sectionItems.length === 0) return null;
+            return (
+              <React.Fragment key={section}>
+                <div className="sidebar-section">{section}</div>
+                <nav>
+                  {sectionItems.map((n) => (
+                    <NavLink
+                      key={n.to}
+                      to={n.to}
+                      end={n.to === '/'}
+                      className={({ isActive }) => `nav-item${isActive ? ' active' : ''}`}
+                    >
+                      <span className="nav-icon">{n.icon}</span>
+                      {n.label}
+                    </NavLink>
+                  ))}
+                </nav>
+              </React.Fragment>
+            );
+          })}
 
           <div style={{ flex: 1 }} />
 
